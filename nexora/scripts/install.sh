@@ -49,9 +49,16 @@ if [ "$sel" = 3 ]; then for k in nginx php node python mariadb postgresql dns ma
 done; fi
 [ $DOCKER = no ] && C[mailcow]=no
 [ "${C[mailcow]}" = yes ] && C[mail]=no
-read -rp "  Panel hostname (FQDN): " HOST
-[[ "$HOST" =~ ^[a-zA-Z0-9.-]+$ ]] || {
-	err "Invalid hostname"
+DEF_HOST="$(hostname -f 2> /dev/null)"
+[[ "$DEF_HOST" == *.* ]] || DEF_HOST=""
+while :; do
+	read -rp "  Panel hostname, full domain e.g. panel.example.com${DEF_HOST:+ [$DEF_HOST]}: " HOST
+	HOST="${HOST:-$DEF_HOST}"
+	HOST="${HOST,,}"
+	[[ "$HOST" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] && break
+	err "Not a full domain name (needs a dot, e.g. panel.example.com). Try again."
+done
+true || {
 	exit 1
 }
 read -rp "  Admin e-mail: " EMAIL
@@ -75,7 +82,9 @@ bash "$installer" --interactive no --force --hostname "$HOST" --email "$EMAIL" -
 	--apache no --phpfpm "$(yn php)" --multiphp "$(yn php)" --mysql "$(yn mariadb)" --postgresql "$(yn postgresql)" \
 	--named "$(yn dns)" --exim "$(yn mail)" --dovecot "$(yn mail)" --clamav no --spamassassin no \
 	--iptables "$(yn firewall)" --fail2ban "$(yn firewall)" --api yes >> "$NX_LOG" 2>&1 || {
-	err "Core install failed. See $NX_LOG; run repair.sh"
+	err "Core install failed. Last log lines:"
+	tail -n 25 "$NX_LOG" | sed 's/^/    /'
+	echo "  Full log: $NX_LOG - fix the cause and run install.sh again."
 	exit 1
 }
 ok "Core installed"
