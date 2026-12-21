@@ -10,7 +10,7 @@
 	/* Colors */
 	--color-text: #ffffff;
 	--color-text-link: #202020;
-	--color-text-link-hover: #ff3478;
+	--color-text-link-hover: #ffffff;
 	--color-text-heading: #ffffff;
 	--color-background: #050505;
 
@@ -20,7 +20,7 @@
 
 	/* Icons */
 	--icon-color-purple: #c364ff;
-	--icon-color-maroon: #ff3478;
+	--icon-color-maroon: #ffffff;
 	--icon-color-green: #0a0a0a;
 	--icon-color-blue: #0092f4;
 
@@ -77,7 +77,7 @@
 
 .top-bar-notification-delete {
 	& .fas {
-		color: #ff3478;
+		color: #ffffff;
 	}
 }
 
@@ -316,11 +316,11 @@
 	color: #dadada;
 
 	&.selected {
-		color: #ff3478;
+		color: #ffffff;
 	}
 
 	&:hover {
-		color: #ff3478;
+		color: #ffffff;
 	}
 }
 
@@ -578,7 +578,7 @@
 
 .form-link-danger {
 	&:hover {
-		background-color: #ff3478;
+		background-color: #ffffff;
 	}
 
 	&:active {
@@ -729,7 +729,7 @@
 	font-weight: 400;
 
 	&:hover {
-		color: #ff3478;
+		color: #ffffff;
 	}
 }
 
@@ -817,7 +817,7 @@
 
 	&:hover,
 	&[aria-selected="true"] {
-		color: #ff3478;
+		color: #ffffff;
 	}
 }
 
@@ -841,7 +841,7 @@
 		color: #fff;
 
 		&:hover {
-			color: #ff3478;
+			color: #ffffff;
 		}
 	}
 }
@@ -866,7 +866,40 @@
 	--chart-label-color: #a0a0a0;
 	--chart-grid-color: #202020;
 }
-html, body { background: #000000; }
-*, *::before, *::after { background-image: none !important; box-shadow: none !important; border-radius: 3px; transition: none !important; }
-.form-control, .form-select, .units-table-row, .container > div, .toolbar, .box, .stats-item { background-color: #0a0a0a !important; border-color: #202020 !important; color: #ffffff; }
-.toolbar, .units-table-header { background-color: #080808 !important; }
+html,
+body {
+	background: #000000;
+}
+*,
+*::before,
+*::after {
+	background-image: none !important;
+	box-shadow: none !important;
+	border-radius: 3px;
+	transition: none !important;
+}
+.form-control,
+.form-select,
+.units-table-row,
+.container > div,
+.toolbar,
+.box,
+.stats-item {
+	background-color: #0a0a0a !important;
+	border-color: #202020 !important;
+	color: #ffffff;
+}
+.toolbar,
+.units-table-header {
+	background-color: #080808 !important;
+}
+.main-menu-item-link.active {
+	border-bottom-color: #ffffff;
+}
+.main-menu-item-link.active .main-menu-item-label,
+.main-menu-item-link.active .main-menu-item-label .fas {
+	color: #ffffff;
+}
+.main-menu-item-link:not(.active) .main-menu-item-label {
+	color: #a0a0a0;
+}

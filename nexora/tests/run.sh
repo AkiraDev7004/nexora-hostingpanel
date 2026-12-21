@@ -53,6 +53,11 @@ if [ "$(id -u)" = 0 ]; then
 	t "ssrf: http rejected" "! $B add-list l1 http://example.com/list"
 	t "ssrf: localhost rejected" "! $B add-list l2 https://localhost/list"
 	t "delete rule" "$B del-block ads.foo.org && ! grep -q ads.foo.org $Z"
+	K=ABCDEFGHIJ0123456789
+	mkdir -p "$S/hestia/data/access-keys"
+	printf "SECRET_ACCESS_KEY='plainSecret0123456789plainSecret01234567'\nUSER='admin'\n" > "$S/hestia/data/access-keys/$K"
+	t "legacy key hashed" "'$R/bin/v-nexora-migrate-keys' && grep -q \"SECRET_ACCESS_KEY='sha256:\" '$S/hestia/data/access-keys/$K' && ! grep -q plainSecret '$S/hestia/data/access-keys/$K'"
+	t "legacy key still verifies" "bash -c 'source /etc/hestiacp/hestia.conf; source $R/func/main.sh; check_access_key_secret $K plainSecret0123456789plainSecret01234567 u'"
 	[ -f "$S/bak" ] && cp "$S/bak" /etc/hestiacp/hestia.conf || rm -f /etc/hestiacp/hestia.conf
 	[ $created = 1 ] && rm -rf /etc/hestiacp
 	rm -f "$O"

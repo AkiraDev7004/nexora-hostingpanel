@@ -1,140 +1,184 @@
-<h1 align="center"><a href="https://www.hestiacp.com/">Hestia Control Panel</a></h1>
+<h1 align="center">NEXORA Panel</h1>
 
-![HestiaCP Web Interface screenshot](https://storage.hestiacp.com/hestiascreen.png)
-
-<h2 align="center">Lightweight and powerful control panel for the modern web</h2>
-
-<p align="center"><strong>Latest stable release:</strong> Version 1.10.9 | <a href="https://github.com/hestiacp/hestiacp/blob/release/CHANGELOG.md">View Changelog</a></p>
+<p align="center"><strong>Simple Hosting. Serious Isolation. Total Control.</strong></p>
 
 <p align="center">
-	<a href="https://hestiacp.com/">HestiaCP.com</a> |
-	<a href="https://hestiacp.com/docs/introduction/getting-started">Documentation</a> |
-	<a href="https://forum.hestiacp.com/">Forum</a>
-	<br/><br/>
-	<a href="https://github.com/hestiacp/hestiacp/actions/workflows/lint.yml">
-		<img src="https://github.com/hestiacp/hestiacp/actions/workflows/lint.yml/badge.svg" alt="Lint Status"/>
-	</a>
-	<a href="https://gurubase.io/g/hestia">
-		<img src="https://img.shields.io/badge/Gurubase-Ask%20Hestia%20Guru-006BFF" alt="Gurubase"/>
-	</a>
+Self-hosted hosting control panel: CloudPanel-style website creation, one Docker container per website,
+own DNS servers with domain blocking, Mailcow or Postfix/Dovecot mail, resellers and a full API.
 </p>
 
-## **Welcome!**
+<p align="center">
+	<a href="#installation">Installation</a> ·
+	<a href="#features">Features</a> ·
+	<a href="#screenshots">Screenshots</a> ·
+	<a href="#api">API</a> ·
+	<a href="#security">Security</a> ·
+	<a href="#status">Project status</a>
+</p>
 
-Hestia Control Panel is designed to provide administrators an easy to use web and command line interface, enabling them to quickly deploy and manage web domains, mail accounts, DNS zones, and databases from one central dashboard without the hassle of manually deploying and configuring individual components or services.
+![Websites](nexora/docs/screenshots/websites.png)
 
-## Donate
+> **Screenshots:** rendered from the panel's real page templates and the NEXORA OLED theme, filled with sample data
+> (example domains and documentation IP ranges). They are not mockups, but they were not taken on a live server either.
 
-[![paypal](https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=ST87LQH2CHGLA)<br /><br />
-Bitcoin : bc1q48jt5wg5jaj8g9zy7c3j03cv57j2m2u5anlutu<br>
-Ethereum : 0xfF3Dd2c889bd0Ff73d8085B84A314FC7c88e5D51<br>
-Binance: bnb1l4ywvw5ejfmsgjdcx8jn5lxj7zsun8ktfu7rh8<br>
-Smart Chain: 0xfF3Dd2c889bd0Ff73d8085B84A314FC7c88e5D51<br>
+## Installation
 
-Project infrastructure is partly provided by [infrahost](https://infrahost.ch/en/).
-
-## Features and Services
-
-- Apache2 and NGINX with PHP-FPM
-- Multiple PHP versions (5.6 - 8.5, 8.5 as default)
-- DNS Server (Bind) with clustering capabilities
-- POP/IMAP/SMTP mail services with Anti-Virus, Anti-Spam, and Webmail (ClamAV, SpamAssassin, Sieve, Roundcube)
-- MariaDB/MySQL and/or PostgreSQL databases
-- Let's Encrypt SSL support with wildcard certificates
-- Firewall with brute-force attack detection and IP lists (iptables, fail2ban, and ipset).
-
-## Supported platforms and operating systems
-
-- **Debian:** 13, 12, 11
-- **Ubuntu:** 26.04 LTS, 24.04 LTS, 22.04 LTS
-
-**NOTES:**
-
-- Hestia Control Panel does not support 32 bit operating systems!
-- Hestia Control Panel in combination with OpenVZ 7 or lower might have issues with DNS and/or firewall. If you use a Virtual Private Server we strongly advice you to use something based on KVM or LXC!
-
-## Installing Hestia Control Panel
-
-- **NOTE:** You must install Hestia Control Panel on top of a fresh operating system installation to ensure proper functionality.
-
-While we have taken every effort to make the installation process and the control panel interface as friendly as possible (even for new users), it is assumed that you will have some prior knowledge and understanding in the basics how to set up a Linux server before continuing.
-
-### Step 1: Log in
-
-To start the installation, you will need to be logged in as **root** or a user with super-user privileges. You can perform the installation either directly from the command line console or remotely via SSH:
+Supported: **Debian 11, 12, 13** and **Ubuntu 22.04, 24.04** (x86_64 / arm64), fresh server, root access.
 
 ```bash
-ssh root@your.server
+git clone -b nexora https://github.com/AkiraDev7004/nexora-hostingpanel.git
 ```
-
-### Step 2: Download
-
-Download the installation script for the latest release:
 
 ```bash
-wget https://raw.githubusercontent.com/hestiacp/hestiacp/release/install/hst-install.sh
+sudo bash nexora-hostingpanel/nexora/scripts/install.sh
 ```
 
-If the download fails due to an SSL validation error, please be sure you've installed the ca-certificate package on your system - you can do this with the following command:
+The interactive installer:
+
+1. Detects OS, kernel, CPU, RAM, disk, IPs and virtualization (KVM, VMware, Proxmox VM, Proxmox LXC, bare metal).
+2. Tests Docker for real by starting and removing a locked-down test container.
+3. Picks **Full Docker Mode** or **Classic Hosting Mode** (for example on Proxmox LXC without Docker).
+4. Offers Complete / Minimal / Custom installation, Update, Repair, Uninstall.
+5. Shows a summary, installs, and prints panel URL and status. The admin password goes to `/root/.nexora-admin` (mode 600), never to a log.
+
+Other scripts in `nexora/scripts/`: `update.sh`, `repair.sh`, `backup.sh`, `restore.sh`, `uninstall.sh` (keeps website data),
+`system-check.sh`, `docker-check.sh`, `migrate-mode.sh`.
+
+## Features
+
+### Create Website wizard (CloudPanel-style)
+
+![Create Website](nexora/docs/screenshots/create-website.png)
+
+- Types: **PHP, WordPress, Node.js, Python, Static, Reverse Proxy**. Only the fields the type needs are shown.
+- Choose domain, **IP address** (IPv4/IPv6, must really be configured on the server), runtime version, CPU/RAM limits,
+  Let's Encrypt, mail domain and DNS zone.
+- One click: web domain, container or service, Nginx reverse-proxy config, SSL, DNS and mail are set up automatically.
+- WordPress: files downloaded and database created automatically.
+
+### One Docker container per website
+
+![Docker](nexora/docs/screenshots/docker.png)
+
+Every website (not every user) gets its own container and its own network:
+
+| Protection                 | How                                                      |
+| -------------------------- | -------------------------------------------------------- |
+| No root                    | runs as the site owner's UID                             |
+| No capabilities            | `--cap-drop ALL`, `no-new-privileges`                    |
+| Read-only root filesystem  | `--read-only`, small `tmpfs` for `/tmp`                  |
+| Isolated network           | own bridge network per site, inter-container traffic off |
+| Not reachable from outside | port bound to `127.0.0.1`, only Nginx talks to it        |
+| Limits                     | CPU, RAM (no swap), max. 256 processes, log rotation     |
+| No Docker socket           | never mounted                                            |
+
+Docker Management: containers, images (delete / prune), networks, live resource usage.
+Per website: start, stop, restart, rebuild, change limits, logs.
+
+![Docker resource usage](nexora/docs/screenshots/docker-usage.png)
+
+### Classic Hosting Mode
+
+For systems without working Docker (e.g. Proxmox LXC). Each site gets its own Linux user, its own PHP-FPM pool,
+and Node.js/Python run as hardened systemd services (`ProtectSystem=strict`, no capabilities, memory and CPU limits).
+The panel shows clearly: _"Docker is not available on this system. NEXORA is running in Classic Hosting Mode."_
+Classic Mode is not presented as equally isolated as Docker.
+
+**Switching modes:** `migrate-mode.sh` moves every site between Classic and Docker. Website data is never deleted;
+a site that fails to migrate keeps running on its old runtime.
+
+### DNS: own nameservers, blocking, redirects
+
+![DNS Blocking](nexora/docs/screenshots/dns-blocking.png)
+
+- Authoritative zones and records (A, AAAA, CNAME, MX, TXT, NS, SRV, CAA, PTR, SOA), DNSSEC (HestiaCP base).
+- Separate recursive **resolver** (Unbound) with access control, so the public nameserver never becomes an open resolver.
+- **Domain blocking** with scope:
+  - _only the domain_ (`example.com` blocked, `www.example.com` works)
+  - _only subdomains_ (`*.example.com`, the domain itself still works)
+  - _domain + all subdomains_
+- Block answers: NXDOMAIN, `0.0.0.0` / `::`, or your own sinkhole IPv4/IPv6.
+- **DNS redirects** (A, AAAA, CNAME, TTL) with the same scopes.
+- **Blocklists** from URLs (hosts files or domain lists), deduplicated, enable/disable/update.
+  Only `https://` URLs to public hosts are accepted (SSRF protection).
+- HTTP redirects (301/302) are separate and run through Nginx.
+
+### Mail: Mailcow ("OPSEC") or Postfix/Dovecot/Roundcube ("Kein OPSEC")
+
+![Mailcow](nexora/docs/screenshots/mailcow.png)
+
+- **Mailcow:** one central instance (not one per website), installed from the panel, managed via its API:
+  domains, mailboxes, quotas, passwords, aliases. Spam filter, DKIM, SPF, DMARC, TLS included. Needs Docker.
+- **Postfix + Dovecot + Roundcube:** works in both modes. Roundcube is the webmail; Postfix/Dovecot are the server.
+- Neither option guarantees anonymity.
+
+### Resellers and roles
+
+![Reseller customers](nexora/docs/screenshots/reseller-customers.png)
+
+- Roles: Super Admin, Admin, Reseller, User. Only admins can change roles.
+- Resellers create, suspend and delete **their own** customers, may only assign packages the admin allowed,
+  and can **log in as** a customer and back. Ownership is checked on the server for every action.
+
+![Roles](nexora/docs/screenshots/roles.png)
+
+### White label
+
+![Branding](nexora/docs/screenshots/branding.png)
+
+Product name, browser title, footer, description, login text, mail sender name, accent color, support and docs URL,
+logo, login logo and favicon (PNG/JPEG/WEBP). License notices stay, as GPL-3.0 requires.
+
+### OLED dark mode
+
+True black (`#000000`) background, `#0A0A0A` cards, `#202020` borders, white text. No gradients, no glass effects.
+Light mode stays available.
+
+### Also included from the HestiaCP base
+
+Nginx + PHP-FPM with multiple PHP versions, MariaDB/MySQL/PostgreSQL with phpMyAdmin, Let's Encrypt with auto renewal,
+file manager, cron jobs, SSH/SFTP users and keys, backups (local, FTP, SFTP, B2, rclone), firewall + fail2ban,
+two-factor login (TOTP), server monitoring with charts, IPv4/IPv6 management.
+
+## API
+
+![API docs](nexora/docs/screenshots/api-docs.png)
+
+- Create keys under **API Keys**. Users and resellers can create their own.
+- The secret is shown **once** and stored only as a SHA-256 hash. Keys created before NEXORA are hashed automatically
+  on install/update (`v-nexora-migrate-keys`); existing integrations keep working.
+- Expiry date, disable/enable, "last used".
+- A non-admin key can only act on its own account. Permission groups: `nexora-websites`, `nexora-reseller`, `nexora-admin`.
+- The built-in **API Documentation** page explains everything step by step: quick start, request fields, all endpoints,
+  error codes, and a full reseller flow (order paid → create customer → create WordPress site) in cURL, Python, PHP and Node.js.
 
 ```bash
-apt-get update && apt-get install ca-certificates
+curl -s https://panel.example.com:8083/api/ \
+	-d access_key=KEY -d secret_key=SECRET \
+	-d cmd=v-nexora-site -d arg1=list -d arg2=alice -d arg3=json
 ```
 
-### Step 3: Run
+## Security
 
-To begin the installation process, simply run the script and follow the on-screen prompts:
+- Every panel action that changes something needs a CSRF token; every permission check runs on the server.
+- No user input reaches a shell unescaped; all NEXORA commands validate their arguments.
+- Containers: see the table above. Resolver only answers allowed networks. Mail is not an open relay (Postfix/Mailcow defaults).
+- Admin actions are logged.
+- Tests: `sudo nexora/tests/run.sh` (syntax, security patterns, DNS blocking with real Unbound, API key migration),
+  also run by GitHub Actions on every push.
 
-```bash
-bash hst-install.sh
-```
+## Status
 
-You will receive a welcome email at the address specified during installation (if applicable) and on-screen instructions after the installation is completed to log in and access your server.
+NEXORA is new. The code is tested piece by piece (see above), but **a complete installation on a real server
+has not been verified yet.** Please test on a fresh VM first and report issues.
 
-### Custom installation
+How it is built: NEXORA is a fork of [HestiaCP](https://github.com/hestiacp/hestiacp). The installer installs the
+HestiaCP base and then applies the NEXORA core on top (`sync-core.sh`). The `hestia` package is held so apt does
+not overwrite NEXORA; updates come through `update.sh`. Feature overview of the NEXORA parts: [`nexora/README.md`](nexora/README.md).
 
-You may specify a number of various flags during installation to only install the features in which you need. To view a list of available options, run:
-
-```bash
-bash hst-install.sh -h
-```
-
-Alternatively, You can use <https://hestiacp.com/install.html> which allows you to easily generate the installation command via GUI.
-
-## How to upgrade an existing installation
-
-Automatic Updates are enabled by default on new installations of Hestia Control Panel and can be managed from **Server Settings > Updates**. To manually check for and install available updates, use the apt package manager:
-
-```bash
-apt-get update
-apt-get upgrade
-```
-
-## Issues & Support Requests
-
-- If you encounter a general problem while using Hestia Control Panel and need help, please [visit our forum](https://forum.hestiacp.com/) to search for potential solutions or post a new thread where community members can assist.
-- Bugs and other reproducible issues should be filed via GitHub by [creating a new issue report](https://github.com/hestiacp/hestiacp/issues) so that our developers can investigate further. Please note that requests for support will be redirected to our forum.
-
-**IMPORTANT: We _cannot_ provide support for requests that do not describe the troubleshooting steps that have already been performed, or for third-party applications not related to Hestia Control Panel (such as WordPress). Please make sure that you include as much information as possible in your forum posts or issue reports!**
-
-## Contributions
-
-If you would like to contribute to the project, please [read our Contribution Guidelines](https://github.com/hestiacp/hestiacp/blob/release/CONTRIBUTING.md) for a brief overview of our development process and standards.
-
-## Copyright
-
-"Hestia Control Panel", "HestiaCP", and the Hestia logo are original copyright of hestiacp.com and the following restrictions apply:
-
-**You are allowed to:**
-
-- use the names "Hestia Control Panel", "HestiaCP", or the Hestia logo in any context directly related to the application or the project. This includes the application itself, local communities and news or blog posts.
-
-**You are not allowed to:**
-
-- sell or redistribute the application under the name "Hestia Control Panel", "HestiaCP", or similar derivatives, including the use of the Hestia logo in any brand or marketing materials related to revenue generating activities,
-- use the names "Hestia Control Panel", "HestiaCP", or the Hestia logo in any context that is not related to the project,
-- alter the name "Hestia Control Panel", "HestiaCP", or the Hestia logo in any way.
+![Website](nexora/docs/screenshots/website.png)
 
 ## License
 
-Hestia Control Panel is licensed under [GPL v3](https://github.com/hestiacp/hestiacp/blob/release/LICENSE) license, and is based on the [VestaCP](https://vestacp.com/) project.<br>
+GPL-3.0, see [LICENSE](LICENSE). NEXORA Panel is based on HestiaCP (© HestiaCP contributors), which is based on VestaCP.
+All original copyright and license notices are kept.

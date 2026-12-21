@@ -18,4 +18,5 @@ install -d "$H/data/api" && install -m 644 "$ROOT"/install/common/api/nexora-* "
 install -d "$H/data/templates/web/nginx/php-fpm" && install -m 644 "$ROOT"/install/deb/templates/web/nginx/php-fpm/nexora-* "$H/data/templates/web/nginx/php-fpm/"
 install -d -m 750 /usr/local/nexora && rsync -a "$ROOT/nexora/" /usr/local/nexora/
 apt-mark hold hestia > /dev/null 2>&1
+"$H/bin/v-nexora-migrate-keys" >> "$NX_LOG" 2>&1 && ok "Legacy API secrets hashed"
 ok "NEXORA core applied"

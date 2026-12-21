@@ -1,0 +1,28 @@
+#!/bin/bash
+# info: NEXORA - hash all access keys that were created before hashing was introduced
+# options: NONE
+#
+# Old HestiaCP keys store SECRET_ACCESS_KEY in plain text. This replaces each with
+# "sha256:<hash>" in place. Integrations keep working with the same secret,
+# because verification hashes the provided secret the same way. Idempotent.
+source /etc/hestiacp/hestia.conf
+source $HESTIA/func/main.sh
+n=0
+for f in "$HESTIA"/data/access-keys/*; do
+	[[ "$(basename "$f")" =~ ^[[:alnum:]]{20}$ ]] || continue
+	SECRET_ACCESS_KEY=""
+	source_conf "$f"
+	[ -z "$SECRET_ACCESS_KEY" ] && continue
+	[[ "$SECRET_ACCESS_KEY" == sha256:* ]] && continue
+	h="sha256:$(printf '%s' "$SECRET_ACCESS_KEY" | sha256sum | cut -d' ' -f1)"
+	tmp=$(mktemp "$f.XXXX")
+	grep -v "^SECRET_ACCESS_KEY=" "$f" > "$tmp"
+	echo "SECRET_ACCESS_KEY='$h'" >> "$tmp"
+	chmod 640 "$tmp"
+	chown --reference="$f" "$tmp" 2> /dev/null
+	mv "$tmp" "$f"
+	n=$((n + 1))
+done
+echo "Hashed $n legacy access key(s)."
+[ "$n" -gt 0 ] && log_event "$OK" "$ARGUMENTS"
+exit 0
