@@ -44,7 +44,7 @@ case "$1" in
 	connect)
 		[[ "$2" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || fail "URL must be https://host[:port]"
 		[[ "$3" =~ ^[A-Za-z0-9-]{20,100}$ ]] || fail "invalid API key"
-		install -d -m 750 /etc/nexora
+		install -d -m 755 /etc/nexora
 		umask 077
 		printf "URL='%s'\nAPI_KEY='%s'\n" "$2" "$3" > "$C"
 		api GET get/status/version > /dev/null

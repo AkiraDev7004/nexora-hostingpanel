@@ -22,7 +22,7 @@ uok() { [[ "$1" =~ ^[a-z][a-z0-9_-]{1,30}$ ]] && [ -d "$HESTIA/data/users/$1" ] 
 role() {
 	local ROLE=user
 	[ -f "$(rf "$1")" ] && source "$(rf "$1")"
-	[ "$1" = "$ROOT_USER" ] || [ "$1" = admin ] && ROLE=admin
+	[ "$1" = "$ROOT_USER" ] && ROLE=admin
 	echo "$ROLE"
 }
 parent() {
@@ -63,6 +63,9 @@ case "$1" in
 		PACKAGES=""
 		source "$(rf "$2")"
 		[[ ",$PACKAGES," == *",$6,"* ]] || fail "package not allowed for this reseller" "$E_FORBIDEN"
+		# Every user gets a group with the same name, and these groups have extra rights
+		# (Ubuntu for example gives the group "admin" full sudo access)
+		[[ "${3,,}" =~ ^(root|admin|sudo|wheel|adm|docker|lxd|libvirt)$ ]] && fail "user name '$3' is reserved"
 		$BIN/v-add-user "$3" "$4" "$5" "$6" "${7:-$3}" || exit $?
 		printf "ROLE='user'\nPARENT='%s'\nPACKAGES=''\n" "$2" > "$(rf "$3")"
 		;;

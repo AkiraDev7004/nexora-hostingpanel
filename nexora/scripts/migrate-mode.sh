@@ -3,7 +3,6 @@
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 need_root
 logo
-D="$(dirname "$(readlink -f "$0")")"
 . /etc/nexora/nexora.conf 2> /dev/null
 CUR=${MODE:-classic}
 TARGET=${1:-}
@@ -14,10 +13,13 @@ TARGET=${1:-}
 }
 info "Current mode" "$CUR"
 info "Target mode" "$TARGET"
-if [ "$TARGET" = docker ]; then "$D/docker-check.sh" || {
-	err "Docker not usable - staying in $CUR mode"
-	exit 1
-}; fi
+if [ "$TARGET" = docker ]; then
+	command -v docker > /dev/null || ask_yn "Docker is not installed yet. Install it now?" y || exit 0
+	setup_docker || {
+		err "Docker not usable - staying in $CUR mode"
+		exit 1
+	}
+fi
 B=/usr/local/hestia/bin
 printf "\n${CB}Websites to migrate${C0}\n"
 for u in $($B/v-list-users plain | cut -f1); do $B/v-nexora-site list "$u" | awk -v u="$u" '{print "    " u "  " $1 "  (" $2 ", " $3 ")"}'; done

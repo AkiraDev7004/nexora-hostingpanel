@@ -43,7 +43,17 @@ Fork of HestiaCP (GPL-3.0, see ../LICENSE). Original copyright notices retained.
 - API keys: expiry date, disable/enable, last used (UI + `v-nexora-access-key`). Role changes moved to admin-only `v-nexora-set-role`.
 - API docs: quick start, key model, reseller integration flow with Python/PHP/Node, security checklist.
 
+## Update 4
+
+- Setup asks whether to install Docker (more security). It installs the current Docker Engine with Compose from Docker's
+  own repository (`docker.io` of the distribution as fallback), because Mailcow needs Docker 24 or newer.
+- Setup asks for the admin name and password. The password is set over stdin after the core installation, so it never
+  appears in the process list, a log or a file.
+- `migrate-mode.sh docker` offers to install Docker if it is missing.
+- Fixed: the panel could not read the mode and always showed "Docker is not available on this system".
+- Resellers can no longer create customers with names like `admin` or `docker`, whose groups have extra rights.
+- Tests for the whole setup: `sudo nexora/tests/setup.sh` (also part of `run.sh`).
+
 ## Known limits
 
 - Not yet verified on a real server end-to-end.
-- Existing plaintext API keys stay valid until re-created.

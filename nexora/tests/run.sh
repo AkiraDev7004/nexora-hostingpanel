@@ -11,7 +11,7 @@ else
 	echo "FAIL $1"
 	fail=$((fail + 1))
 fi; }
-for f in "$R"/bin/v-nexora-* "$R"/nexora/scripts/*.sh; do t "bash -n $(basename "$f")" "bash -n '$f'"; done
+for f in "$R"/bin/v-nexora-* "$R"/nexora/scripts/*.sh "$R"/nexora/tests/*.sh; do t "bash -n $(basename "$f")" "bash -n '$f'"; done
 for f in $(cd "$R" && git ls-files 'web/*.php' | grep -E 'nexora|site|docker|mailcow|branding|roles|customers|api-docs|dns-block|dns_block'); do t "php -l $f" "php -l '$R/$f'"; done
 # security patterns: every new endpoint must verify CSRF on POST and never pass raw input to exec
 for f in "$R"/web/list/{site,docker,dns-block,mailcow,roles,customers}/index.php "$R"/web/add/site/index.php "$R"/web/edit/branding/index.php "$R"/web/nexora/site/index.php; do
@@ -63,5 +63,6 @@ if [ "$(id -u)" = 0 ]; then
 	rm -f "$O"
 	rm -rf "$S"
 fi
+t "setup wizard (nexora/tests/setup.sh)" "'$R/nexora/tests/setup.sh'"
 echo "---- $pass passed, $fail failed"
 [ $fail = 0 ]

@@ -23,7 +23,7 @@ own DNS servers with domain blocking, Mailcow or Postfix/Dovecot mail, resellers
 
 ## Installation
 
-Supported: **Debian 11, 12, 13** and **Ubuntu 22.04, 24.04** (x86_64 / arm64), fresh server, root access.
+Supported: **Debian 12, 13** and **Ubuntu 22.04, 24.04** (x86_64 / arm64), fresh server, root access.
 
 ```bash
 git clone -b nexora https://github.com/AkiraDev7004/nexora-hostingpanel.git
@@ -36,10 +36,15 @@ sudo bash nexora-hostingpanel/nexora/scripts/install.sh
 The interactive installer:
 
 1. Detects OS, kernel, CPU, RAM, disk, IPs and virtualization (KVM, VMware, Proxmox VM, Proxmox LXC, bare metal).
-2. Tests Docker for real by starting and removing a locked-down test container.
-3. Picks **Full Docker Mode** or **Classic Hosting Mode** (for example on Proxmox LXC without Docker).
-4. Offers Complete / Minimal / Custom installation, Update, Repair, Uninstall.
-5. Shows a summary, installs, and prints panel URL and status. The admin password goes to `/root/.nexora-admin` (mode 600), never to a log.
+2. Offers Complete / Minimal / Custom installation, Update, Repair, Uninstall.
+3. **Asks whether you want Docker** (more security, recommended). If yes, it installs the current Docker Engine and tests it
+   for real by starting and removing a locked-down test container: **Full Docker Mode**. If you say no, or Docker does not
+   work on the system (for example in some Proxmox LXC containers), NEXORA uses **Classic Hosting Mode**.
+4. **Asks for the admin name and password** (hidden input), the panel hostname and the admin e-mail.
+5. Shows a summary, asks for confirmation, installs, and prints panel URL and status.
+
+Your admin password is never written to a file or log. Leave it empty and NEXORA generates a strong one and saves it in
+`/root/.nexora-admin`, which only root can read.
 
 Other scripts in `nexora/scripts/`: `update.sh`, `repair.sh`, `backup.sh`, `restore.sh`, `uninstall.sh` (keeps website data),
 `system-check.sh`, `docker-check.sh`, `migrate-mode.sh`.
@@ -79,8 +84,8 @@ Per website: start, stop, restart, rebuild, change limits, logs.
 
 ### Classic Hosting Mode
 
-For systems without working Docker (e.g. Proxmox LXC). Each site gets its own Linux user, its own PHP-FPM pool,
-and Node.js/Python run as hardened systemd services (`ProtectSystem=strict`, no capabilities, memory and CPU limits).
+For systems without working Docker (e.g. Proxmox LXC), or if you say no to Docker in the setup. Each account has its own Linux user, each site its own
+PHP-FPM pool, and Node.js/Python run as hardened systemd services (`ProtectSystem=strict`, no capabilities, memory and CPU limits).
 The panel shows clearly: _"Docker is not available on this system. NEXORA is running in Classic Hosting Mode."_
 Classic Mode is not presented as equally isolated as Docker.
 
