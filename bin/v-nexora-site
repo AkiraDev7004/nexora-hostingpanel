@@ -6,7 +6,8 @@
 # example: v-nexora-site stop admin example.com
 # example: v-nexora-site list admin json
 #
-# ACTION: add | delete | start | stop | restart | rebuild | status | logs | list | limits | migrate
+# ACTION: add | delete | start | stop | restart | rebuild | status | logs | list | limits | migrate | cleanup
+# cleanup: remove only the container or service, used by v-delete-web-domain
 # migrate: move a site to the current system mode (classic <-> docker). Site files,
 #          databases, mail and DNS are never touched; on failure the old runtime is restored.
 # TYPE:   php | wordpress | node | python | static | proxy
@@ -50,7 +51,7 @@ nx_fail() {
 #----------------------------------------------------------#
 
 check_args '2' "$#" 'ACTION USER [DOMAIN] ...'
-case "$action" in add | delete | start | stop | restart | rebuild | status | logs | list | limits | migrate) ;; *) nx_fail "unknown action" ;; esac
+case "$action" in add | delete | start | stop | restart | rebuild | status | logs | list | limits | migrate | cleanup) ;; *) nx_fail "unknown action" ;; esac
 is_format_valid 'user'
 is_object_valid 'user' 'USER' "$user"
 if [ "$action" != list ]; then
@@ -64,7 +65,10 @@ if [ "$action" = add ]; then
 	[[ "$mem" =~ ^[0-9]+$ ]] && [ "$mem" -ge 64 ] || nx_fail "invalid memory (MB, >=64)"
 	[ -z "$version" ] || [[ "$version" =~ ^[0-9]+(\.[0-9]+)?$ ]] || nx_fail "invalid version"
 	if [ "$type" = proxy ]; then
-		[[ "$upstream" =~ ^https?://[A-Za-z0-9.:\[\]-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ ]] || nx_fail "invalid upstream url"
+		url='^https?://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$'
+		[[ "$upstream" =~ $url ]] || nx_fail "invalid upstream url"
+		# A customer could reach the panel, other websites or internal services of the server with it
+		[ "$user" = "$ROOT_USER" ] || [ "$(get_user_value '$ROLE')" = admin ] || nx_fail "only administrators can create reverse proxy websites" "$E_FORBIDEN"
 	fi
 	# IP must really be configured on this host, not only in the database
 	ip_plain="${ip%%/*}"
@@ -74,7 +78,7 @@ if [ "$action" = add ]; then
 	fi
 	[ -e "$NXDIR/$domain.conf" ] && nx_fail "site already exists" "$E_EXISTS"
 fi
-if [[ "$action" =~ ^(delete|start|stop|restart|rebuild|status|logs|limits|migrate)$ ]]; then
+if [[ "$action" =~ ^(delete|start|stop|restart|rebuild|status|logs|limits|migrate|cleanup)$ ]]; then
 	[ -f "$NXDIR/$domain.conf" ] || nx_fail "site does not exist" "$E_NOTEXIST"
 	source "$NXDIR/$domain.conf"
 fi
@@ -105,20 +109,45 @@ write_upstream() {
 	local f="$HOMEDIR/$user/conf/web/$domain/nexora.upstream"
 	case "$TYPE" in
 		php | wordpress) echo "fastcgi_pass 127.0.0.1:$PORT;" > "$f" ;;
-		proxy) echo "proxy_pass $UPSTREAM;" > "$f" ;;
+		# With a variable nginx looks the name up on every request. Otherwise one name that cannot
+		# be found would keep nginx from starting, with all websites of the server.
+		proxy) printf 'set $nexora_upstream "%s";\nproxy_ssl_server_name on;\nproxy_pass $nexora_upstream$request_uri;\n' "$(sed -E 's#//localhost([:/]|$)#//127.0.0.1\1#; s#/$##' <<< "$UPSTREAM")" > "$f" ;;
 		*) echo "proxy_pass http://127.0.0.1:$PORT;" > "$f" ;;
 	esac
 	chmod 640 "$f"
 }
 
+# The official PHP image has no database drivers. The official WordPress image has the usual
+# extensions (gd, imagick, intl, mysqli, zip ...), only pdo_mysql is missing. The result is
+# kept and only built again when there is a new official image.
+php_image() { # VERSION
+	local base="wordpress:php$1-fpm-alpine" image="nexora/php:$1" tmp="nx-build-$$" id rc
+	docker pull -q "$base" > /dev/null || return 1
+	id=$(docker image inspect -f '{{.Id}}' "$base")
+	[ "$(docker image inspect -f '{{index .Config.Labels "nexora.base"}}' "$image" 2> /dev/null)" = "$id" ] && return 0
+	# shellcheck disable=SC2016
+	docker run --name "$tmp" --entrypoint sh "$base" -c 'docker-php-ext-install pdo_mysql && printf "%s\n" \
+		mysqli.default_socket=/run/mysqld/mysqld.sock pdo_mysql.default_socket=/run/mysqld/mysqld.sock \
+		upload_max_filesize=64M post_max_size=64M expose_php=Off > "$PHP_INI_DIR/conf.d/nexora.ini"' > /dev/null 2>&1 \
+		&& docker commit --change "LABEL nexora.base=$id" --change 'ENTRYPOINT ["docker-php-entrypoint"]' --change 'CMD ["php-fpm"]' "$tmp" "$image" > /dev/null
+	rc=$?
+	docker rm -f -v "$tmp" > /dev/null 2>&1
+	return $rc
+}
+
 docker_create() {
-	local uid gid img inner cmd=() mnt="/app" ro=""
+	local uid gid img inner cmd=() mnt="/app" ro="" db=()
+	# The container may only get the folder of its website, not the target of a symlink
+	[ "$(realpath -- "$APPDIR")" = "$(realpath -- "$HOMEDIR")/$user/web/$domain/${APPDIR##*/}" ] || return 1
+	# Databases of the server are reached over their socket ("localhost" in PHP)
+	[ -d /run/mysqld ] && db=(-v /run/mysqld:/run/mysqld:ro)
 	uid=$(id -u "$user")
 	gid=$(id -g "$user")
 	case "$TYPE" in
 		php | wordpress)
-			img="php:${VERSION:-8.3}-fpm-alpine"
+			img="nexora/php:${VERSION:-8.3}"
 			inner=9000
+			php_image "${VERSION:-8.3}" || return 1
 			;;
 		node)
 			img="node:${VERSION:-22}-alpine"
@@ -135,22 +164,27 @@ docker_create() {
 			inner=8080
 			mnt="/usr/share/nginx/html"
 			ro=":ro"
+			db=()
 			;;
 	esac
-	docker network inspect "$NET" > /dev/null 2>&1 \
-		|| docker network create --driver bridge -o com.docker.network.bridge.enable_icc=false \
-			--label nexora.site="$domain" "$NET" > /dev/null || return 1
-	docker pull -q "$img" > /dev/null || return 1
+	if ! docker network inspect "$NET" > /dev/null 2>&1; then
+		# A small address range per website (10.200.0.0 - 10.202.112.255), chosen by its port.
+		# With the ranges that Docker picks itself, 30 websites would be the limit.
+		local n=$(((PORT - 20000) * 16)) net=(network create --driver bridge -o com.docker.network.bridge.enable_icc=false --label nexora.site="$domain")
+		docker "${net[@]}" --subnet "10.$((200 + n / 65536)).$((n / 256 % 256)).$((n % 256))/28" "$NET" > /dev/null 2>&1 \
+			|| docker "${net[@]}" "$NET" > /dev/null || return 1
+	fi
+	[[ "$img" == nexora/* ]] || docker pull -q "$img" > /dev/null || return 1
 	docker create --name "$CNAME" --hostname "$CNAME" \
 		--label nexora.site="$domain" --label nexora.user="$user" \
 		--network "$NET" -p "127.0.0.1:$PORT:$inner" \
 		--user "$uid:$gid" --cap-drop ALL --security-opt no-new-privileges:true \
-		--read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --tmpfs /var/cache/nginx:rw,size=16m \
+		--read-only --tmpfs /tmp:rw,noexec,nosuid,size=128m --tmpfs /var/cache/nginx:rw,size=16m \
 		--cpus "$CPU" --memory "${MEM}m" --memory-swap "${MEM}m" --pids-limit 256 \
 		--log-driver json-file --log-opt max-size=10m --log-opt max-file=3 \
 		--restart unless-stopped \
 		-e HOME=/tmp -e PORT="$inner" -e PYTHONUSERBASE=/app/.local -e npm_config_cache=/tmp/.npm \
-		-w "$mnt" -v "$APPDIR:$mnt$ro" "$img" "${cmd[@]}" > /dev/null
+		-w "$mnt" -v "$APPDIR:$mnt$ro" "${db[@]}" "$img" "${cmd[@]}" > /dev/null
 }
 
 classic_unit() {
@@ -164,12 +198,15 @@ classic_unit() {
 		[Unit]
 		Description=NEXORA site $domain
 		After=network.target
+		# Try again until the files of the application are there, like the Docker mode does
+		StartLimitIntervalSec=0
 		[Service]
 		User=$user
 		WorkingDirectory=$APPDIR
 		Environment=PORT=$PORT HOST=127.0.0.1
 		ExecStart=$exe
-		Restart=on-failure
+		Restart=always
+		RestartSec=3
 		NoNewPrivileges=yes
 		PrivateTmp=yes
 		ProtectSystem=strict
@@ -229,18 +266,31 @@ case "$action" in
 		[ "$TYPE" != proxy ] && { [ "$NX_MODE" = docker ] || [[ "$TYPE" =~ ^(node|python)$ ]]; } && PORT=$(free_port)
 		$BIN/v-add-web-domain "$user" "$domain" "$ip" || exit $?
 		site_dirs
-		mkdir -p "$APPDIR" && chown "$user:$user" "$APPDIR" && chmod 750 "$APPDIR"
+		# public_html keeps the rights it got from v-add-web-domain, nginx has to read it.
+		# Everything inside the website folder is done as the user, never as root: the user
+		# could replace a folder with a symlink in the meantime.
+		[ -d "$APPDIR" ] || user_exec_in_writable_dir "$SITEDIR" mkdir -m 750 -- "$APPDIR"
 		if [ "$TYPE" = wordpress ]; then
-			tmp=$(mktemp -d)
-			if curl -fsSL https://wordpress.org/latest.tar.gz -o "$tmp/wp.tgz" && tar xzf "$tmp/wp.tgz" -C "$tmp"; then
-				rm -f "$APPDIR/index.html"
-				cp -a "$tmp/wordpress/." "$APPDIR/"
-				chown -R "$user:$user" "$APPDIR"
-			fi
-			rm -rf "$tmp"
+			user_exec rm -f -- "$APPDIR/index.html"
+			curl -fsSL https://wordpress.org/latest.tar.gz | user_exec tar xz --strip-components=1 -C "$APPDIR" \
+				|| echo "Warning: WordPress could not be downloaded."
 			dbn="wp$(head -c4 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 			dbp="$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)"
-			$BIN/v-add-database "$user" "$dbn" "$dbn" "$dbp" mysql > /dev/null 2>&1 && echo "WordPress database: ${user}_$dbn (user ${user}_$dbn) - set password via panel."
+			if $BIN/v-add-database "$user" "$dbn" "$dbn" "$dbp" mysql > /dev/null 2>&1; then
+				# Connected to its database, only the title and the WordPress login are left to choose
+				{
+					echo "<?php"
+					printf "define('%s', '%s');\n" DB_NAME "${user}_$dbn" DB_USER "${user}_$dbn" DB_PASSWORD "$dbp" DB_HOST localhost DB_CHARSET utf8mb4 DB_COLLATE ""
+					for key in AUTH_KEY SECURE_AUTH_KEY LOGGED_IN_KEY NONCE_KEY AUTH_SALT SECURE_AUTH_SALT LOGGED_IN_SALT NONCE_SALT; do
+						printf "define('%s', '%s');\n" "$key" "$(head -c 60 /dev/urandom | base64 -w 0 | tr -dc A-Za-z0-9)"
+					done
+					printf '%s\n' "\$table_prefix = 'wp_';" "define('WP_DEBUG', false);" \
+						"if (!defined('ABSPATH')) { define('ABSPATH', __DIR__ . '/'); }" "require_once ABSPATH . 'wp-settings.php';"
+				} | user_exec sh -c 'umask 027; cat > "$1/wp-config.php"' sh "$APPDIR"
+				echo "WordPress database: ${user}_$dbn. Open http://$domain to finish the WordPress setup."
+			else
+				echo "Warning: the database for WordPress could not be created."
+			fi
 		fi
 		save_conf
 		if [ "$NX_MODE" = docker ] && [ "$TYPE" != proxy ]; then
@@ -259,15 +309,17 @@ case "$action" in
 		elif [[ "$TYPE" =~ ^(node|python|proxy)$ ]] || { [ "$NX_MODE" = docker ] && [ "$TYPE" = static ]; }; then
 			write_upstream
 			$BIN/v-change-web-domain-tpl "$user" "$domain" nexora-docker-app yes
+		elif [ "$TYPE" = wordpress ]; then
+			$BIN/v-change-web-domain-tpl "$user" "$domain" wordpress yes
 		fi
 		[ "$dns" = yes ] && $BIN/v-add-dns-domain "$user" "$domain" "$ip" > /dev/null 2>&1
 		[ "$mail" = yes ] && $BIN/v-add-mail-domain "$user" "$domain" > /dev/null 2>&1
 		[ "$ssl" = yes ] && { $BIN/v-add-letsencrypt-domain "$user" "$domain" || echo "Warning: Let's Encrypt failed (DNS/reachability). Site created without SSL."; }
 		log_event "$OK" "$ARGUMENTS"
 		;;
-	delete)
+	delete | cleanup)
 		if [ "$MODE" = docker ]; then
-			docker rm -f "$CNAME" > /dev/null 2>&1
+			docker rm -f -v "$CNAME" > /dev/null 2>&1
 			docker network rm "$NET" > /dev/null 2>&1
 		elif [ -f "/etc/systemd/system/$CNAME.service" ]; then
 			systemctl disable --now "$CNAME" > /dev/null 2>&1
@@ -275,6 +327,7 @@ case "$action" in
 			systemctl daemon-reload
 		fi
 		rm -f "$NXDIR/$domain.conf"
+		[ "$action" = cleanup ] && exit 0
 		$BIN/v-delete-web-domain "$user" "$domain" yes
 		log_event "$OK" "$ARGUMENTS"
 		;;
@@ -291,10 +344,15 @@ case "$action" in
 		log_event "$OK" "$ARGUMENTS"
 		;;
 	rebuild)
-		[ "$MODE" = docker ] || nx_fail "rebuild requires Docker mode"
 		site_dirs
-		docker rm -f "$CNAME" > /dev/null 2>&1
-		docker_create && docker start "$CNAME" > /dev/null || nx_fail "rebuild failed" "$E_UPDATE"
+		if [ "$MODE" = docker ] && [ "$TYPE" != proxy ]; then
+			docker rm -f -v "$CNAME" > /dev/null 2>&1
+			docker network rm "$NET" > /dev/null 2>&1
+			docker_create && docker start "$CNAME" > /dev/null || nx_fail "rebuild failed" "$E_UPDATE"
+		elif [[ "$TYPE" =~ ^(node|python)$ ]]; then
+			classic_unit
+			systemctl restart "$CNAME" || nx_fail "rebuild failed" "$E_UPDATE"
+		fi
 		log_event "$OK" "$ARGUMENTS"
 		;;
 	limits)
@@ -330,7 +388,7 @@ case "$action" in
 			if docker_create && docker start "$CNAME" > /dev/null; then
 				[ -f "/etc/systemd/system/$CNAME.service" ] && systemctl disable --now "$CNAME" > /dev/null 2>&1 && rm -f "/etc/systemd/system/$CNAME.service" && systemctl daemon-reload
 			else
-				docker rm -f "$CNAME" > /dev/null 2>&1
+				docker rm -f -v "$CNAME" > /dev/null 2>&1
 				nx_fail "migration failed, classic runtime kept" "$E_UPDATE"
 			fi
 			MODE=docker
@@ -342,8 +400,9 @@ case "$action" in
 			classic_unit || nx_fail "migration failed" "$E_UPDATE"
 			write_upstream
 			tpl=nexora-docker-app
-			[[ "$TYPE" =~ ^(php|wordpress|static)$ ]] && tpl=default
-			docker rm -f "$CNAME" > /dev/null 2>&1
+			[[ "$TYPE" =~ ^(php|static)$ ]] && tpl=default
+			[ "$TYPE" = wordpress ] && tpl=wordpress
+			docker rm -f -v "$CNAME" > /dev/null 2>&1
 			docker network rm "$NET" > /dev/null 2>&1
 		fi
 		$BIN/v-change-web-domain-tpl "$user" "$domain" "$tpl" yes

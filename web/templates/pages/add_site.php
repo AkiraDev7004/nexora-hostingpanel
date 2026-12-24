@@ -19,7 +19,7 @@
 		<div class="u-mb20">
 			<label class="form-label" for="v_type">1. <?= tohtml(_("Application")) ?></label>
 			<select class="form-select" name="v_type" id="v_type">
-				<?php foreach (["php" => "PHP", "wordpress" => "WordPress", "node" => "Node.js", "python" => "Python", "static" => "Static HTML/CSS/JS", "proxy" => "Reverse Proxy"] as $k => $v) { ?>
+				<?php foreach (["php" => "PHP", "wordpress" => "WordPress", "node" => "Node.js", "python" => "Python", "static" => "Static HTML/CSS/JS"] + ($_SESSION["userContext"] === "admin" ? ["proxy" => "Reverse Proxy"] : []) as $k => $v) { ?>
 				<option value="<?= $k ?>"><?= $v ?></option>
 				<?php } ?>
 			</select>
@@ -41,7 +41,10 @@
 		<div class="u-mb10"><label class="form-check"><input class="form-check-input" type="checkbox" name="v_ssl" value="1" checked> 7. Let's Encrypt SSL</label></div>
 		<div class="u-mb10"><label class="form-check"><input class="form-check-input" type="checkbox" name="v_mail" value="1"> 8. <?= tohtml(_("Mail domain")) ?></label></div>
 		<div class="u-mb20"><label class="form-check"><input class="form-check-input" type="checkbox" name="v_dns" value="1"> 9. <?= tohtml(_("Create DNS zone")) ?></label></div>
-		<p class="hint"><?= tohtml(_("WordPress creates its database automatically. For other types add databases under Databases.")) ?></p>
+		<p class="hint"><?= tohtml(_("WordPress is connected to its own database automatically. For other types add a database under Databases.")) ?></p>
+		<?php if ($docker) { ?>
+		<p class="hint"><?= tohtml(_("Database server for PHP: localhost. For Node.js and Python: the socket /run/mysqld/mysqld.sock. The first website with a new PHP version takes one or two minutes.")) ?></p>
+		<?php } ?>
 	</div>
 </form>
 </div>

@@ -7,7 +7,7 @@ $f = function ($a, $fields, $label) use ($tok) {
 	<p class="hint u-mb20"><?= tohtml(_("Central Mailcow instance with spam filter, DKIM, SPF/DMARC and TLS. No mail system guarantees anonymity.")) ?></p>
 	<?php show_alert_message($_SESSION); ?>
 	<?php if (!$docker) { ?>
-		<p class="alert alert-info"><?= tohtml(_("Docker is not available on this system. NEXORA is running in Classic Hosting Mode. Mailcow is not available – use Postfix/Dovecot/Roundcube (Kein OPSEC).")) ?></p>
+		<p class="alert alert-info"><?= tohtml(_("Docker is not available on this system. NEXORA is running in Classic Hosting Mode. Mailcow is not available – use Exim/Dovecot/Roundcube (Kein OPSEC).")) ?></p>
 	<?php } elseif (!$connected) { ?>
 		<h2 class="u-mb10"><?= tohtml(_("1. Install central instance")) ?></h2>
 		<?php $f("install", '<input class="form-control" name="host" placeholder="mail.example.com" required>', _("Install Mailcow")); ?>

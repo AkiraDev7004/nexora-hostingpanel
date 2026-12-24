@@ -3,8 +3,9 @@
 <h1>API Documentation</h1>
 <nav class="u-mb20"><a href="#quickstart">Quick start</a> · <a href="#keys">API keys</a> · <a href="#reseller">Reseller integration</a> · <a href="#endpoints">Endpoints</a> · <a href="#errors">Errors</a> · <a href="#examples">Examples</a> · <a href="#security">Security</a></nav>
 
-<h2 id="quickstart">Quick start in 4 steps</h2>
+<h2 id="quickstart">Quick start in 5 steps</h2>
 <ol class="u-mb20" style="padding-left:20px;line-height:1.9">
+<li>For security the API only answers servers that the administrator allowed: <a href="/edit/server/">Server settings</a> → <b>Security</b> → <b>System</b> → <b>Allowed IP addresses for API</b>, one IP address per line. Otherwise you get <code>IP is not allowed to connect with API</code>.</li>
 <li>Open <a href="/list/access-key/">API Keys</a> → <b>Add Access Key</b>.</li>
 <li>Pick a permission group: <code>nexora-websites</code> (own websites, SSL, databases, DNS), <code>nexora-reseller</code> (resellers: customers + their websites) or <code>nexora-admin</code> (admins only).</li>
 <li>Copy <b>Access Key</b> and <b>Secret Key</b>. The secret is shown <b>only once</b> – NEXORA stores just a SHA-256 hash. Lost it? Delete the key and create a new one.</li>
@@ -97,7 +98,7 @@ await nexora("v-nexora-reseller", "customers", "myreseller", "json");</pre>
 <tr><td>Domains</td><td><code>v-add-web-domain-redirect</code></td><td><code>USER DOMAIN URL CODE(301|302)</code></td><td>HTTP redirect via reverse proxy.</td></tr>
 <tr><td>SSL</td><td><code>v-add-letsencrypt-domain</code></td><td><code>USER DOMAIN [ALIASES]</code></td><td>Issue Let's Encrypt certificate.</td></tr>
 <tr><td>SSL</td><td><code>v-list-web-domain-ssl</code></td><td><code>USER DOMAIN json</code></td><td>Certificate details and expiry.</td></tr>
-<tr><td>Mail</td><td><code>v-add-mail-account</code></td><td><code>USER DOMAIN ACCOUNT PASSWORD [QUOTA]</code></td><td>Postfix/Dovecot mailbox (Kein OPSEC).</td></tr>
+<tr><td>Mail</td><td><code>v-add-mail-account</code></td><td><code>USER DOMAIN ACCOUNT PASSWORD [QUOTA]</code></td><td>Exim/Dovecot mailbox (Kein OPSEC).</td></tr>
 <tr><td>Mail</td><td><code>v-nexora-mailcow</code></td><td><code>domains|mailboxes|aliases | add-mailbox LOCAL DOMAIN PASSWORD [QUOTA]</code></td><td>Mailcow (OPSEC), admin.</td></tr>
 <tr><td>DNS</td><td><code>v-add-dns-domain</code></td><td><code>USER DOMAIN IP</code></td><td>Create authoritative zone.</td></tr>
 <tr><td>DNS</td><td><code>v-add-dns-record</code></td><td><code>USER DOMAIN RECORD TYPE VALUE [PRIORITY] [ID] [RESTART] [TTL]</code></td><td>Add record (A, AAAA, CNAME, MX, TXT, NS, SRV, CAA, PTR).</td></tr>

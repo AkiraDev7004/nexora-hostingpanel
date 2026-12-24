@@ -64,6 +64,11 @@ if [ -n "$FTP_USER" ]; then
 	done
 fi
 
+# NEXORA: remove the container or service of the website
+if [ -f "$USER_DATA/nexora/$domain.conf" ]; then
+	$BIN/v-nexora-site cleanup "$user" "$domain"
+fi
+
 # Deleting web backend
 if [ -n "$WEB_BACKEND" ]; then
 	$BIN/v-delete-web-domain-backend "$user" "$domain" 'no'
