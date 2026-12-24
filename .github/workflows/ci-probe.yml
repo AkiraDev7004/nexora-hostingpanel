@@ -1,0 +1,37 @@
+name: e2e-debug-2
+on:
+  push:
+    branches: ["ci/**"]
+permissions:
+  contents: read
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "update with old docker.io", image: "debian:12", mode: docker, scenario: update-docker-io }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      MODE: ${{ matrix.mode }}
+      WIP: 0964b568dd26d5d7a6bb516accba02c153c164c5
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, submodules: recursive }
+      - name: server
+        run: |
+          docker build -q -t nx --build-arg IMAGE=${{ matrix.image }} - < nexora/tests/e2e.Dockerfile
+          docker run -d --name nx --hostname panel.example.com --privileged --cgroupns=private --tmpfs /run --tmpfs /run/lock --tmpfs /tmp:exec,mode=1777 -v /var/lib/docker -v /var/lib/containerd -v "$PWD:/src" nx
+          sleep 5
+          docker exec nx bash -c "git config --global safe.directory '*'; git clone -q -b ci/hestia-1.10.11 /src /root/nexora-hostingpanel; git config --global --unset safe.directory"
+          docker cp nexora/tests/ci-scenario.sh nx:/root/
+      - name: setup
+        run: docker exec -e SCENARIO -e MODE -e WIP -e NEXORA_E2E=yes -e TERM=dumb nx bash /root/ci-scenario.sh setup || true
+      - name: check
+        run: docker exec -e SCENARIO -e MODE -e WIP -e NEXORA_E2E=yes -e TERM=dumb nx bash /root/ci-scenario.sh check || true
+      - name: logs
+        if: always()
+        run: docker exec nx bash /root/ci-scenario.sh logs || true
