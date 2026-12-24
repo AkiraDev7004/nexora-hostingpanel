@@ -9,8 +9,12 @@ source /etc/hestiacp/hestia.conf
 source $HESTIA/func/main.sh
 F="$HESTIA/conf/nexora-branding.conf"
 IMG="$HESTIA/web/images/custom"
-touch "$F"; chmod 640 "$F"
-fail() { echo "Error: $1" >&2; exit "${2:-$E_INVALID}"; }
+touch "$F"
+chmod 640 "$F"
+fail() {
+	echo "Error: $1" >&2
+	exit "${2:-$E_INVALID}"
+}
 get() { sed -n "s/^$1=//p" "$F" | tail -1; }
 case "$1" in
 	json)
@@ -27,7 +31,8 @@ case "$1" in
 			printf ',"%s":"%s"' "$k" "${f:+/images/custom/$(basename "$f")?v=$(stat -c %Y "$f")}"
 		done
 		echo '}'
-		exit 0 ;;
+		exit 0
+		;;
 	set)
 		k=$2 v=$3
 		case "$k" in
@@ -37,18 +42,25 @@ case "$1" in
 			*) fail "unknown key" ;;
 		esac
 		[[ "$v" == *$'\n'* ]] && fail "no newlines"
-		grep -v "^$k=" "$F" > "$F.tmp"; echo "$k=$v" >> "$F.tmp"; mv "$F.tmp" "$F"; chmod 640 "$F"
-		[ "$k" = name ] && [ -n "$v" ] && $BIN/v-change-sys-config-value APP_NAME "$v" ;;
+		grep -v "^$k=" "$F" > "$F.tmp"
+		echo "$k=$v" >> "$F.tmp"
+		mv "$F.tmp" "$F"
+		chmod 640 "$F"
+		[ "$k" = name ] && [ -n "$v" ] && $BIN/v-change-sys-config-value APP_NAME "$v"
+		;;
 	image)
 		[[ "$2" =~ ^(logo|login_logo|favicon)$ ]] || fail "invalid kind"
 		[ -f "$3" ] || fail "no file"
 		[ "$(stat -c %s "$3")" -le 1048576 ] || fail "max 1 MB"
 		case "$(file -b --mime-type "$3")" in image/png) e=png ;; image/jpeg) e=jpg ;; image/webp) e=webp ;; *) fail "PNG, JPEG or WEBP only" ;; esac
-		mkdir -p "$IMG"; rm -f "$IMG/$2".*
-		install -m 644 "$3" "$IMG/$2.$e" ;;
+		mkdir -p "$IMG"
+		rm -f "$IMG/$2".*
+		install -m 644 "$3" "$IMG/$2.$e"
+		;;
 	reset-image)
 		[[ "$2" =~ ^(logo|login_logo|favicon)$ ]] || fail "invalid kind"
-		rm -f "$IMG/$2".* ;;
+		rm -f "$IMG/$2".*
+		;;
 	*) fail "unknown action" ;;
 esac
 log_event "$OK" "$ARGUMENTS"
