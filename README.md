@@ -4,7 +4,7 @@
 
 <p align="center">
 Self-hosted hosting control panel: CloudPanel-style website creation, one Docker container per website,
-own DNS servers with domain blocking, Mailcow or Postfix/Dovecot mail, resellers and a full API.
+own DNS servers with domain blocking, Mailcow or Exim/Dovecot mail, resellers and a full API.
 </p>
 
 <p align="center">
@@ -59,7 +59,9 @@ Other scripts in `nexora/scripts/`: `update.sh`, `repair.sh`, `backup.sh`, `rest
 - Choose domain, **IP address** (IPv4/IPv6, must really be configured on the server), runtime version, CPU/RAM limits,
   Let's Encrypt, mail domain and DNS zone.
 - One click: web domain, container or service, Nginx reverse-proxy config, SSL, DNS and mail are set up automatically.
-- WordPress: files downloaded and database created automatically.
+- WordPress is downloaded and connected to its own database, only the site title and the WordPress login are left to choose.
+- Databases also work from the containers: `localhost` in PHP, the socket `/run/mysqld/mysqld.sock` in Node.js and Python.
+- Reverse proxy websites can only be created by administrators, because they could reach internal services of the server.
 
 ### One Docker container per website
 
@@ -108,13 +110,13 @@ a site that fails to migrate keeps running on its old runtime.
   Only `https://` URLs to public hosts are accepted (SSRF protection).
 - HTTP redirects (301/302) are separate and run through Nginx.
 
-### Mail: Mailcow ("OPSEC") or Postfix/Dovecot/Roundcube ("Kein OPSEC")
+### Mail: Mailcow ("OPSEC") or Exim/Dovecot/Roundcube ("Kein OPSEC")
 
 ![Mailcow](nexora/docs/screenshots/mailcow.png)
 
 - **Mailcow:** one central instance (not one per website), installed from the panel, managed via its API:
   domains, mailboxes, quotas, passwords, aliases. Spam filter, DKIM, SPF, DMARC, TLS included. Needs Docker.
-- **Postfix + Dovecot + Roundcube:** works in both modes. Roundcube is the webmail; Postfix/Dovecot are the server.
+- **Exim + Dovecot + Roundcube:** works in both modes. Roundcube is the webmail; Exim/Dovecot are the server.
 - Neither option guarantees anonymity.
 
 ### Resellers and roles
@@ -149,6 +151,8 @@ two-factor login (TOTP), server monitoring with charts, IPv4/IPv6 management.
 
 ![API docs](nexora/docs/screenshots/api-docs.png)
 
+- Closed by default: the administrator first adds the IP addresses that may use the API under
+  Server settings → Security → System → Allowed IP addresses for API.
 - Create keys under **API Keys**. Users and resellers can create their own.
 - The secret is shown **once** and stored only as a SHA-256 hash. Keys created before NEXORA are hashed automatically
   on install/update (`v-nexora-migrate-keys`); existing integrations keep working.
@@ -167,19 +171,31 @@ curl -s https://panel.example.com:8083/api/ \
 
 - Every panel action that changes something needs a CSRF token; every permission check runs on the server.
 - No user input reaches a shell unescaped; all NEXORA commands validate their arguments.
-- Containers: see the table above. Resolver only answers allowed networks. Mail is not an open relay (Postfix/Mailcow defaults).
+- Containers: see the table above. Resolver only answers allowed networks. Mail is not an open relay (Exim/Mailcow defaults).
 - Admin actions are logged.
-- Tests: `sudo nexora/tests/run.sh` (syntax, security patterns, DNS blocking with real Unbound, API key migration),
-  also run by GitHub Actions on every push.
+- Tests: `sudo nexora/tests/run.sh` (syntax, security patterns, DNS blocking with real Unbound, API key migration, setup
+  questions), also run by GitHub Actions on every push.
+- Installation test: GitHub Actions installs NEXORA on fresh Debian and Ubuntu systems, every week and on every change of
+  `main`, and uses it: login, all website types, databases, mail, DNS, API, resellers and an update (`nexora/tests/e2e.sh`).
 
 ## Status
 
-NEXORA is new. The code is tested piece by piece (see above), but **a complete installation on a real server
-has not been verified yet.** Please test on a fresh VM first and report issues.
+NEXORA is new. The complete installation is tested automatically (see above), but only in fresh test systems, not with
+real customers. Let's Encrypt and Mailcow need public servers and are not part of these tests. Please try it on a fresh VM first and
+report issues.
 
-How it is built: NEXORA is a fork of [HestiaCP](https://github.com/hestiacp/hestiacp). The installer installs the
-HestiaCP base and then applies the NEXORA core on top (`sync-core.sh`). The `hestia` package is held so apt does
-not overwrite NEXORA; updates come through `update.sh`. Feature overview of the NEXORA parts: [`nexora/README.md`](nexora/README.md).
+How it is built: NEXORA is a fork of [HestiaCP](https://github.com/hestiacp/hestiacp), currently based on version 1.10.11.
+The installer installs the newest HestiaCP and then applies the NEXORA core on top (`sync-core.sh`). If HestiaCP is newer
+than the version NEXORA is based on, both are merged, so no security fix gets lost.
+
+**Updates:** run this regularly. It updates NEXORA and HestiaCP together, because apt alone must not replace the NEXORA
+files (the `hestia` package is held).
+
+```bash
+cd nexora-hostingpanel && sudo bash nexora/scripts/update.sh
+```
+
+Feature overview of the NEXORA parts: [`nexora/README.md`](nexora/README.md).
 
 ![Website](nexora/docs/screenshots/website.png)
 

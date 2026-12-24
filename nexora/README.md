@@ -28,7 +28,7 @@ Fork of HestiaCP (GPL-3.0, see ../LICENSE). Original copyright notices retained.
 - Branding (`/edit/branding/`): name, title, footer, description, login text, mail sender, accent color,
   support/docs URL, logo/login logo/favicon upload (PNG/JPEG/WEBP only, 1 MB). License notice stays.
 - Mailcow (`/list/mailcow/`, "OPSEC"): install central instance, connect API, domains/mailboxes/aliases/passwords.
-  Disabled in Classic mode. Postfix/Dovecot/Roundcube = "Kein OPSEC" (HestiaCP mail).
+  Disabled in Classic mode. Exim/Dovecot/Roundcube = "Kein OPSEC" (HestiaCP mail).
 - Roles (`/list/roles/`) Super Admin/Admin/Reseller/User; resellers manage own customers (`/list/customers/`),
   ownership + allowed packages checked server side.
 - Mode migration: `v-nexora-site migrate`, `nexora/scripts/migrate-mode.sh` (data never deleted, rollback per site).
@@ -54,6 +54,18 @@ Fork of HestiaCP (GPL-3.0, see ../LICENSE). Original copyright notices retained.
 - Resellers can no longer create customers with names like `admin` or `docker`, whose groups have extra rights.
 - Tests for the whole setup: `sudo nexora/tests/setup.sh` (also part of `run.sh`).
 
+## Update 5
+
+- Based on HestiaCP 1.10.11. `sync-core.sh` merges newer HestiaCP versions instead of replacing them with older files.
+- `update.sh` updates HestiaCP and NEXORA together and repairs accounts, databases and mail domains that were created
+  while the files of HestiaCP 1.10.9 were active on a newer HestiaCP.
+- Installation test on fresh systems: `nexora/tests/e2e.sh`, `.github/workflows/nexora-install.yml`.
+- Fixed with its help: PHP and static websites answered 403, reverse proxy websites could not be created, Node.js/Python
+  in Classic mode gave up before the files were uploaded, containers had no access to databases (WordPress did not work),
+  containers of deleted websites and customers kept running.
+- Core files always belong to root, even if NEXORA was downloaded by another user.
+
 ## Known limits
 
-- Not yet verified on a real server end-to-end.
+- PHP in containers has no `mail()`, use SMTP (for example a mailbox of this server).
+- Containers of PHP websites always use `public_html` as document root.
