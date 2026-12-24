@@ -28,6 +28,17 @@ if [ -d /usr/local/hestia ]; then
 	echo "  Start again and choose [4] Update or [5] Repair, or use a fresh server for a new installation."
 	exit 1
 fi
+# HestiaCP is always installed in its newest version. Make sure that NEXORA fits to it before
+# anything is installed.
+url=https://raw.githubusercontent.com/hestiacp/hestiacp/release/src/deb/hestia/control
+latest="$({ curl -fsSL -m 20 "$url" || wget -q -T 20 -O - "$url"; } 2> /dev/null | sed -n 's/^Version: *//p')"
+if [ -n "$latest" ] && ! core_prepare "$ROOT" "$latest"; then
+	core_cleanup "$ROOT"
+	err "This NEXORA version does not fit to the current HestiaCP $latest yet. Nothing was installed."
+	echo "  Get the newest NEXORA version with 'git pull' and start again. Details: $NX_LOG"
+	exit 1
+fi
+core_cleanup "$ROOT"
 
 # --- Docker: yes or no ---
 DOCKER=no

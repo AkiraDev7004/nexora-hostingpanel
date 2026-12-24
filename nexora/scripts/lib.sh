@@ -165,3 +165,49 @@ setup_docker() {
 	systemctl enable --now docker >> "$NX_LOG" 2>&1
 	"$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/docker-check.sh"
 }
+
+# --- HestiaCP core ---
+# NEXORA contains a changed copy of HestiaCP. Apt only offers the newest HestiaCP, which can be
+# newer than the version this copy is based on.
+CORE_REPO=https://github.com/hestiacp/hestiacp.git
+CORE_TMP=""
+core_base() { sed -n 's/^Version: *//p' "$1/src/deb/hestia/control"; }
+core_version() { sed -E 's/-[0-9]+\+.*$//'; } # 1.10.11-1+debian12 -> 1.10.11
+core_installed() { dpkg-query -W -f='${Version}' hestia 2> /dev/null | core_version; }
+# NEXORA is installed, but from a time when it did not note the version of its core files.
+# These versions replaced the files of HestiaCP 1.10.10 and newer with those of 1.10.9.
+core_outdated() { [ -e /usr/local/hestia/bin/v-nexora-site ] && [ ! -e /etc/nexora/core-version ]; }
+core_git() { git -c safe.directory='*' -c user.name=NEXORA -c user.email=nexora@localhost -c commit.gpgsign=false -C "$@"; }
+
+# Prepares the NEXORA files for HestiaCP version $2 and puts their folder into CORE_SOURCE.
+# $1 = NEXORA folder. If HestiaCP is newer than our copy, its changes are merged into a temporary
+# folder. Our older files would otherwise replace the newer ones and undo security fixes.
+core_prepare() {
+	local root="$1" version="$2" base commit file
+	base="$(core_base "$root")"
+	CORE_SOURCE="$root"
+	[ "$version" = "$base" ] && return 0
+	dpkg --compare-versions "$version" gt "$base" || return 1
+	CORE_TMP="$(mktemp -d)"
+	CORE_SOURCE="$CORE_TMP/nexora"
+	{
+		[ "$(core_git "$root" rev-parse --is-shallow-repository)" = false ] || core_git "$root" fetch -q --unshallow origin
+		core_git "$root" fetch -q --no-tags "$CORE_REPO" "refs/tags/$version" \
+			&& commit="$(core_git "$root" rev-parse FETCH_HEAD)" \
+			&& core_git "$root" worktree add -q --detach "$CORE_SOURCE" HEAD \
+			&& core_git "$CORE_SOURCE" merge -q -X ours --no-edit "$commit"
+	} >> "$NX_LOG" 2>&1 || return 1
+	# The files changed by both sides must at least be valid
+	while read -r file; do
+		case "$file" in
+			*.sh | bin/*) bash -n "$CORE_SOURCE/$file" ;;
+			*.php) ! command -v php > /dev/null || php -l "$CORE_SOURCE/$file" > /dev/null ;;
+		esac >> "$NX_LOG" 2>&1 || return 1
+	done < <(core_git "$CORE_SOURCE" diff --name-only --diff-filter=M "$commit" HEAD -- bin func web)
+}
+core_cleanup() { # $1 = NEXORA folder
+	[ -n "$CORE_TMP" ] || return 0
+	core_git "$1" worktree remove --force "$CORE_TMP/nexora" 2> /dev/null
+	rm -rf "$CORE_TMP"
+	CORE_TMP=""
+}

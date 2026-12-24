@@ -19,6 +19,7 @@ check() { # NAME COMMAND [ARGS]
 	fi
 }
 not() { ! "$@"; }
+equal() { [ "$1" = "$2" ]; }
 
 # --- Rules for the answers ---
 NX_LOG="$W/lib.log"
@@ -37,6 +38,39 @@ for x in Passw0rd "My long pass phrase 1" "It's:\"9\"&co\\!" "-rf \$HOME 1A"; do
 for x in Short1 alllowercase1 ALLUPPERCASE1 NoNumberHere "Pässw0rd123" " Leading1space" "Trailing1space " $'Arrow\e[D1key' /tmp/Passw0rd1; do
 	check "password rejected: ${x//$'\e'/^[}" not valid_admin_password "$x"
 done
+
+# --- HestiaCP is newer than our copy ---
+g() { git -c user.name=test -c user.email=test@localhost -c init.defaultBranch=main -C "$@"; }
+main_sh() { # the file that both sides change, $1 = NEXORA's part, $2 = HestiaCP's part
+	printf '%s\n' "login() { echo $1; }" "" "" "" "same() { echo same; }" "" "" "" "backup() { echo $2; }" > func/main.sh
+}
+release() { # VERSION CONTENT_1 CONTENT_2: a new HestiaCP version
+	(cd "$W/hestiacp" && main_sh "$2" "$3" && echo "Version: $1" > src/deb/hestia/control && g . commit -qam "$1" && g . tag "$1")
+}
+mkdir -p "$W/hestiacp"/{func,bin,src/deb/hestia}
+g "$W/hestiacp" init -q
+(cd "$W/hestiacp" && main_sh old old && echo "Version: 1.0.0" > src/deb/hestia/control && echo "echo x" > bin/v-x && g . add -A && g . commit -qm base)
+g "$W" clone -q hestiacp nexora 2> /dev/null
+(cd "$W/nexora" && main_sh nexora old && echo "echo nexora" > bin/v-nexora && g . add -A && g . commit -qm nexora)
+release 1.0.1 old security-fix
+release 1.0.2 other-login security-fix
+release 1.0.3 old "broken ("
+CORE_REPO="$W/hestiacp"
+prepare() { # NEXORA VERSION EXPECTED_LOGIN EXPECTED_BACKUP
+	core_prepare "$1" "$2" && [ "$(. "$CORE_SOURCE/func/main.sh" && login && backup)" = "$3"$'\n'"$4" ] && [ -e "$CORE_SOURCE/bin/v-nexora" ]
+	local rc=$?
+	core_cleanup "$1"
+	return $rc
+}
+check "same HestiaCP version: our files" prepare "$W/nexora" 1.0.0 nexora old
+check "newer HestiaCP: its fixes and our changes" prepare "$W/nexora" 1.0.1 nexora security-fix
+check "newer HestiaCP changed the same line: ours stays, its fixes too" prepare "$W/nexora" 1.0.2 nexora security-fix
+check "newer HestiaCP: result is not valid" not prepare "$W/nexora" 1.0.3 nexora "broken ("
+check "newer HestiaCP: unknown version" not prepare "$W/nexora" 9.9.9 nexora old
+check "older HestiaCP than our copy" not prepare "$W/nexora" 0.9.0 nexora old
+g "$W" clone -q --depth 1 "file://$W/nexora" shallow
+check "newer HestiaCP with a shallow download of NEXORA" prepare "$W/shallow" 1.0.1 nexora security-fix
+check "nothing is left behind" equal "$(git -C "$W/nexora" status --short)$(git -C "$W/nexora" worktree list | wc -l)" 1
 
 # --- The whole wizard ---
 # All commands of this machine except Docker, so the tests decide whether Docker is there
@@ -90,7 +124,6 @@ STUB
 	env -i HOME="$T/root" TERM=dumb PATH="$T/bin:$W/sys" timeout 30 bash "$T/repo/nexora/scripts/install.sh" > "$T/out" 2>&1
 }
 core_arg() { grep -xF -A1 -e "$1" "$T/core-args" | tail -n 1; }
-equal() { [ "$1" = "$2" ]; }
 has() { grep -qF -e "$1" "$T/$2"; }
 
 if [ "$(id -u)" = 0 ]; then
